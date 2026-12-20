@@ -1,7 +1,8 @@
 import { useNetwork } from "./network";
 import { useRunnerEvidence, documentSlots, evidencePath } from "./private-images";
 import { currentPickup, useRunnerLocation } from "./location";
-import { WINDHOEK } from "./data";
+import { useHomeCity } from "./home-city";
+import { startupView } from "./startup-state";
 import * as mock from "./mock";
 import { useWorkspaceData } from "./workspace-data";
 import {
@@ -104,8 +105,18 @@ function useBusinessWorkspace() {
 type Store = ReturnType<typeof useWorkspace>;
 const StoreContext = createContext<Store | null>(null);
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+export function StoreProvider({
+  children,
+  renderStartup,
+  startupResourcesReady = true,
+}: {
+  children: ReactNode;
+  renderStartup?: (account: Account) => ReactNode;
+  startupResourcesReady?: boolean;
+}) {
   const account = useAccount();
+  if (renderStartup && (!startupResourcesReady || startupView(account.ready, !!account.failure, false) !== "ready"))
+    return <>{renderStartup(account)}</>;
   return (
     <Workspace
       key={
@@ -169,6 +180,7 @@ function useWorkspace(account: Account) {
   });
   const [ride, setRide] = useState<Ride>(RIDES[0]);
   const [errand, setErrand] = useState<Errand>(ERRANDS[0]);
+  const homeCity = useHomeCity();
   const [selectedService, selectService] = useState<ServiceType | null>(null);
   const [jobs, setJobs] = useState<Job[]>(db ? [] : mock.SAMPLE_JOBS);
   const [offers, setOffers] = useState<Job[]>([]);
@@ -742,10 +754,19 @@ function useWorkspace(account: Account) {
       setRide,
       errand,
       setErrand,
-      home: { point: WINDHOEK },
+      home: {
+        city: homeCity.city,
+        point: homeCity.point,
+        fix: homeCity.fix,
+        setCity: homeCity.setCity,
+      },
       locationState: { ...locationState, retry: () => retryLocations((n) => n + 1) },
       nearbyRunners: markers,
-      currentPickup,
+      currentPickup: async () => {
+        const pickup = await currentPickup();
+        homeCity.noteFix(pickup.point);
+        return pickup;
+      },
       publishing,
       services: SERVICES,
       selectedService,
@@ -875,6 +896,9 @@ function useWorkspace(account: Account) {
       pendingJobs,
       networkOnline,
       runnerCompleted,
+      homeCity.city,
+      homeCity.fix,
+      homeCity.point,
     ],
   );
 }

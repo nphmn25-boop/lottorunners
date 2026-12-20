@@ -32,13 +32,18 @@ export function BrandArt({ name, size }: { name: keyof typeof illustrations; siz
   );
 }
 
-export function ServiceTileArt({ service }: { service: ServiceType }) {
+export function ServiceTileArt({ service, height = 120 }: { service: ServiceType; height?: number }) {
   return (
     <Image
       source={serviceTiles[service]}
       accessible={false}
       resizeMode="contain"
-      style={{ width: "100%", height: 95 }}
+      // The scooter's mirrors and box make it tall, so it looks small beside the others.
+      style={{
+        width: "100%",
+        height,
+        transform: service === "delivery" ? [{ scale: 1.18 }] : [],
+      }}
     />
   );
 }

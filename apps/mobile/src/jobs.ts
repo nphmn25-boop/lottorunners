@@ -47,6 +47,7 @@ type Payload = {
   distanceKm: number;
   etaMin: number;
   createdAt: number;
+  statusHistory?: { at?: string }[];
   scheduledAt?: number;
   completedAt?: number;
   rating?: number;
@@ -65,6 +66,12 @@ export function jobOwnerFilter(role: Role, email: string) {
   return fields
     .map((field) => "payload->>" + field + "." + (exact ? "eq" : "ilike") + "." + operand)
     .join(",");
+}
+// Server-made business batches carry no createdAt; the status history records when they were made.
+function createdTime(p: Payload) {
+  if (p.createdAt) return p.createdAt;
+  const first = Date.parse(p.statusHistory?.[0]?.at ?? "");
+  return Number.isFinite(first) ? first : p.createdAt;
 }
 export function fromPayload({ id, payload: p }: JobRow): Job | undefined {
   if (
@@ -95,7 +102,7 @@ export function fromPayload({ id, payload: p }: JobRow): Job | undefined {
       destination: { label: p.dropoffAddress, point: p.dropoff },
     },
     fareNad: Number.isFinite(p.estimatedFare) ? p.estimatedFare : 0,
-    createdAt: p.createdAt,
+    createdAt: createdTime(p),
     completedAt: p.completedAt,
     scheduledAt: p.scheduledAt,
     rating: p.rating,

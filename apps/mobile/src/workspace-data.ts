@@ -280,6 +280,7 @@ export function useWorkspaceData(profile: Profile | null) {
         next = place(data);
       }
       saved.update((rows) => [next, ...rows.filter((p) => p.id !== next.id)]);
+      return next;
     }
     async function deletePlace(id: string) {
       if (db) {

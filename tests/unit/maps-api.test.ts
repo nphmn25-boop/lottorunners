@@ -73,6 +73,21 @@ describe("signed-in map routes", () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 
+  it("biases autocomplete towards the user's location without restricting it", async () => {
+    upstream.mockResolvedValue(Response.json({ suggestions: [] }));
+    const rundu = { lat: -17.93, lng: 19.77 };
+    expect((await post("autocomplete", { query: "Shoprite", near: rundu })).status).toBe(200);
+    expect(JSON.parse(upstream.mock.calls[0][1].body)).toMatchObject({
+      includedRegionCodes: ["na"],
+      locationBias: { circle: { center: { latitude: -17.93, longitude: 19.77 }, radius: 50000 } },
+    });
+    await post("autocomplete", { query: "Shoprite" });
+    expect(JSON.parse(upstream.mock.calls[1][1].body)).not.toHaveProperty("locationBias");
+    expect(
+      (await post("autocomplete", { query: "Shoprite", near: { lat: 99, lng: 0 } })).status,
+    ).toBe(400);
+  });
+
   it("limits Places predictions to Namibia and resolves only the selected place", async () => {
     upstream.mockResolvedValueOnce(
       Response.json({

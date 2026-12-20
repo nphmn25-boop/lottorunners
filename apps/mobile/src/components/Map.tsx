@@ -98,6 +98,8 @@ function NativeMap({ center, runners, destination, focus, onPick, height = 320 }
         initialRegion={{ ...coordinate({ lat, lng }), latitudeDelta: 0.012, longitudeDelta: 0.012 }}
         zoomControlEnabled={!!onPick}
         toolbarEnabled={false}
+        showsUserLocation
+        showsMyLocationButton={false}
         accessibilityLabel="Map with pickup and nearby runners"
         onMapReady={() => {
           setReady(true);
@@ -187,7 +189,7 @@ function KeylessMap({ center, runners, destination, focus, onPick, height = 320 
         }
         originWhitelist={["about:blank"]}
         geolocationEnabled={false}
-        accessibilityLabel="Windhoek map with pickup and nearby runners"
+        accessibilityLabel="Map with pickup and nearby runners"
         renderError={() => <Body>Map unavailable.</Body>}
       />
       {onPick && (

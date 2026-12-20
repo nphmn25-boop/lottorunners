@@ -1,20 +1,20 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AccountEntry, EntryLink } from "../../src/components/AccountEntry";
-import { BrandArt } from "../../src/components/BrandArt";
+import { ServiceTileArt } from "../../src/components/BrandArt";
 import { useStore } from "../../src/store";
 import { Button } from "../../src/ui";
 import { colors, fonts } from "../../src/ui/theme";
 
 const services = [
-  { label: "Errand", art: "errand", service: "errand" },
-  { label: "Ride", art: "ride", service: "ride" },
-  { label: "Delivery", art: "delivery", service: "delivery" },
-  { label: "Truck", art: "smallTruck", service: "truck" },
+  { label: "Ride", subtitle: "Get a lift", service: "ride" },
+  { label: "Errand", subtitle: "Shopping & tasks", service: "errand" },
+  { label: "Delivery", subtitle: "Send a parcel", service: "delivery" },
+  { label: "Truck", subtitle: "Move large items", service: "truck" },
 ] as const;
 
 export default function Landing() {
-  const { account, selectService } = useStore();
+  const { account, selectService, home } = useStore();
   return (
     <AccountEntry
       catalogue
@@ -24,10 +24,10 @@ export default function Landing() {
           <Text style={styles.accent}>need today?</Text>
         </>
       }
-      detail="Four ways to get around Windhoek."
+      detail={home.city ? `Four ways to get around ${home.city.name}.` : "Four ways to get things done."}
     >
       <View style={styles.grid}>
-        {services.map(({ label, art, service }) => (
+        {services.map(({ label, subtitle, service }) => (
           <Pressable
             key={label}
             style={styles.tile}
@@ -38,10 +38,9 @@ export default function Landing() {
               router.push("/customer/signin");
             }}
           >
-            <View style={styles.art}>
-              <BrandArt name={art} size={78} />
-            </View>
+            <ServiceTileArt service={service} height={80} />
             <Text style={styles.label}>{label}</Text>
+            <Text style={styles.subtitle}>{subtitle}</Text>
           </Pressable>
         ))}
       </View>
@@ -60,17 +59,18 @@ export default function Landing() {
 
 const styles = StyleSheet.create({
   accent: { color: colors.primary },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tile: {
     flexBasis: "45%",
     flexGrow: 1,
     borderColor: colors.hairline,
     borderWidth: 1,
     borderRadius: 16,
-    padding: 12,
+    padding: 8,
+    backgroundColor: "#EEF2F7",
   },
-  art: { alignItems: "center" },
   label: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
+  subtitle: { fontFamily: fonts.regular, fontSize: 13, color: colors.body },
   actions: { marginTop: "auto", paddingTop: 8, gap: 6 },
   links: { flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", columnGap: 12 },
 });

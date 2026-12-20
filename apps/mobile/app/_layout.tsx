@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { AccessibilityInfo, Pressable, Text, View } from "react-native";
+import * as NativeSplash from "expo-splash-screen";
 import { BrandArt } from "../src/components/BrandArt";
+import { LaunchScreen } from "../src/components/LaunchScreen";
+import type { Account } from "../src/account";
+import { nativeSplashReady, startStartupWait, startupView } from "../src/startup-state";
 import { AccountEntry } from "../src/components/AccountEntry";
 import {
   useFonts,
@@ -20,9 +24,10 @@ import {
   type ErrorBoundaryProps,
 } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Screen, Body, Button, ListRow, Title } from "../src/ui";
+import { Body, Button, ListRow, Title } from "../src/ui";
 import { AccountActions } from "../src/components/AccountActions";
 import { StoreProvider, useStore } from "../src/store";
+import { colors, fonts } from "../src/ui/theme";
 
 import { reportError } from "../src/report";
 import { NetworkProvider, useNetwork } from "../src/network";
@@ -66,26 +71,45 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 }
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
-function LaunchScreen() {
-  return (
-    <View
-      style={{
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        backgroundColor: "#FFFFFF",
-      }}
-    >
-      <BrandArt name="logo" size={168} />
-      <Body>We run for you</Body>
-      <ActivityIndicator />
-      <Body>Getting things ready…</Body>
-    </View>
-  );
-}
-function Navigator({ fontsReady }: { fontsReady: boolean }) {
-  const { account, role } = useStore();
+function StartupGate({ account, fontsLoaded, splashDismissed, onScreenLayout }: { account: Account; fontsLoaded: boolean; splashDismissed: boolean; onScreenLayout: () => void }) {
   const { online } = useNetwork();
+  const [timedOut, setTimedOut] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [loadingLaidOut, setLoadingLaidOut] = useState(false);
+  const previousOnline = useRef(online);
+  const latest = useRef({ account, timedOut });
+  latest.current = { account, timedOut };
+  useEffect(() => {
+    if (!splashDismissed || !loadingLaidOut || account.ready || account.failure) return;
+    return startStartupWait(() => setTimedOut(true));
+  }, [attempt, splashDismissed, loadingLaidOut, account.ready, account.failure]);
+  useEffect(() => {
+    const reconnected = !previousOnline.current && online;
+    previousOnline.current = online;
+    if (reconnected && (latest.current.account.failure || latest.current.timedOut)) {
+      setTimedOut(false);
+      setLoadingLaidOut(false);
+      setAttempt((n) => n + 1);
+      latest.current.account.retry();
+    }
+  }, [online]);
+  if (startupView(account.ready, !!account.failure, timedOut) === "retry") {
+    return <View onLayout={onScreenLayout} style={{ flex: 1, justifyContent: "center", padding: 24, gap: 16, backgroundColor: "#FFFFFF" }}>
+      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, color: colors.ink, fontSize: 24 }}>
+        {online ? "Couldn't reach Lotto Runners" : "You're offline"}
+      </Text>
+      <Text style={{ fontFamily: fonts.regular, color: colors.body, fontSize: 16 }}>Please check your connection and try again.</Text>
+      <Pressable accessibilityRole="button" onPress={() => { setTimedOut(false); setLoadingLaidOut(false); setAttempt((n) => n + 1); account.retry(); }}
+        style={{ backgroundColor: colors.primary, borderRadius: 16, padding: 16, alignItems: "center" }}>
+        <Text style={{ color: "#FFFFFF", fontFamily: fonts.bold }}>Retry</Text>
+      </Pressable>
+      {account.session && <Pressable accessibilityRole="button" onPress={() => { void account.signOut(); }}><Text style={{ color: colors.primary, fontFamily: fonts.semibold }}>Sign out</Text></Pressable>}
+    </View>;
+  }
+  return <LaunchScreen fontsLoaded={fontsLoaded} onLayout={() => { setLoadingLaidOut(true); onScreenLayout(); }} />;
+}
+function Navigator({ fontsReady, fontsLoaded }: { fontsReady: boolean; fontsLoaded: boolean }) {
+  const { account, role } = useStore();
   const pathname = usePathname();
   const params = useGlobalSearchParams();
   const lastRoute = useRef("/");
@@ -108,61 +132,11 @@ function Navigator({ fontsReady }: { fontsReady: boolean }) {
       router.replace(destination as never);
     }
   }, [account.sessionEnded, account.session, account.signedIn, account.profile]);
-  const previousOnline = useRef(online);
-  const launchRef = useRef({ account, timedOut: false });
-  const [slow, setSlow] = useState(false);
-  const [timedOut, setTimedOut] = useState(false);
-  const [launchAttempt, setLaunchAttempt] = useState(0);
-  const splashHidden = useRef(false);
-  launchRef.current = { account, timedOut };
-  useEffect(() => {
-    const reconnected = !previousOnline.current && online;
-    previousOnline.current = online;
-    if (reconnected && (launchRef.current.account.failure || launchRef.current.timedOut)) {
-      setTimedOut(false);
-      setLaunchAttempt((n) => n + 1);
-      launchRef.current.account.retry();
-    }
-  }, [online]);
-  useEffect(() => {
-    const slowTimer = setTimeout(() => setSlow(true), 2500);
-    const timeout = setTimeout(() => setTimedOut(true), 10000);
-    return () => {
-      clearTimeout(slowTimer);
-      clearTimeout(timeout);
-    };
-  }, [launchAttempt]);
-  useEffect(() => {
-    if (
-      !splashHidden.current &&
-      fontsReady &&
-      (account.ready || account.failure || slow || timedOut)
-    ) {
-      splashHidden.current = true;
-      void SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [fontsReady, account.ready, account.failure, slow, timedOut]);
   const segments: string[] = useSegments();
   const { code } = useGlobalSearchParams();
   const screen = segments[segments.length - 1];
   if (!fontsReady) return null;
-  if (account.failure || (!account.ready && timedOut))
-    return (
-      <Screen>
-        <Title>{online ? "Couldn't reach Lotto Runners" : "You're offline"}</Title>
-        <Body>Please check your connection and try again.</Body>
-        <Button
-          label="Retry"
-          onPress={() => {
-            setTimedOut(false);
-            setLaunchAttempt((n) => n + 1);
-            account.retry();
-          }}
-        />
-        {account.session && <Button label="Sign out" variant="secondary" onPress={() => { void account.signOut(); }} />}
-      </Screen>
-    );
-  if (!account.ready) return slow ? <LaunchScreen /> : null;
+  if (!account.ready) return <LaunchScreen fontsLoaded={fontsLoaded} />;
   const authLink = screen === "reset-password" || (screen === "signin" && typeof code === "string");
   if (account.roleChoices.length && !authLink)
     return (
@@ -211,18 +185,53 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
     PlusJakartaSans_800ExtraBold,
   });
+  const [fontTimedOut, setFontTimedOut] = useState(false);
+  const [laidOut, setLaidOut] = useState(false);
+  const [contentLaidOut, setContentLaidOut] = useState(false);
+  const [splashDismissed, setSplashDismissed] = useState(false);
+  const splashHidden = useRef(false);
+  const previewMode = __DEV__ ? process.env.EXPO_PUBLIC_STARTUP_PREVIEW : undefined;
+  const previewFonts = previewMode === "fonts";
+  const fontsReady = !previewFonts && !!(loaded || error || fontTimedOut);
+  const previewStartup = previewMode === "1" || previewMode === "pending" || previewFonts;
+  useEffect(() => {
+    let active = true;
+    let changed = false;
+    const setMotion = (reduced: boolean) => NativeSplash.setOptions({ fade: !reduced, duration: 200 });
+    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", (value) => {
+      changed = true;
+      setMotion(value);
+    });
+    AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (active && !changed) setMotion(value);
+    }).catch(() => {});
+    return () => { active = false; subscription.remove(); };
+  }, []);
+  useEffect(() => {
+    if (loaded || error) return;
+    const timeout = setTimeout(() => setFontTimedOut(true), 8000);
+    return () => clearTimeout(timeout);
+  }, [loaded, error]);
+  useEffect(() => {
+    if (nativeSplashReady(laidOut, contentLaidOut) && !splashHidden.current) {
+      splashHidden.current = true;
+      void SplashScreen.hideAsync().catch(() => {}).finally(() => setSplashDismissed(true));
+    }
+  }, [laidOut, contentLaidOut]);
   return (
     <SafeAreaProvider>
       <ToastProvider>
         <NetworkProvider>
-      <StoreProvider>
         <StatusBar style="dark" />
-        <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+        <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: "#FFFFFF" }} onLayout={() => setLaidOut(true)}>
           <OfflineBanner />
-          <Navigator fontsReady={!!(loaded || error)} />
-          <PermissionHost />
+          <StoreProvider startupResourcesReady={fontsReady && !previewStartup} renderStartup={(account) => <StartupGate account={previewMode === "pending" ? { ...account, ready: false, failure: "" } : account} fontsLoaded={!!loaded && !previewFonts} splashDismissed={splashDismissed} onScreenLayout={() => setContentLaidOut(true)} />}>
+            <View style={{ flex: 1 }} onLayout={() => setContentLaidOut(true)}>
+              <Navigator fontsReady={fontsReady} fontsLoaded={!!loaded} />
+              <PermissionHost />
+            </View>
+          </StoreProvider>
         </SafeAreaView>
-      </StoreProvider>
         </NetworkProvider>
       </ToastProvider>
     </SafeAreaProvider>

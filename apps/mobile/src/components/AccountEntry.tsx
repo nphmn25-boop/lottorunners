@@ -12,6 +12,7 @@ import {
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Body } from "../ui";
+import { useStore } from "../store";
 import { colors, fonts } from "../ui/theme";
 import { BrandArt } from "./BrandArt";
 
@@ -27,6 +28,7 @@ export function AccountEntry({
   catalogue?: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
+  const { home } = useStore();
   return (
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView
@@ -37,14 +39,14 @@ export function AccountEntry({
           <View style={styles.masthead}>
             <BrandArt name="logo" size={52} />
             <Text style={styles.brand}>Lotto Runners</Text>
-            {fontScale < 1.4 && (
+            {fontScale < 1.4 && !!home.city && (
               <View style={styles.city}>
                 <Ionicons name="location-outline" size={16} color={colors.body} />
-                <Text style={styles.cityName}>Windhoek</Text>
+                <Text style={styles.cityName}>{home.city.name}</Text>
               </View>
             )}
           </View>
-          <View style={styles.form}>
+          <View style={[styles.form, catalogue && styles.catalogueForm]}>
             {!catalogue && (
               <View style={styles.banner}>
                 <Text style={styles.bannerTitle}>We run for you.</Text>
@@ -110,7 +112,8 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingBottom: 32,
   },
-  catalogueTitle: { fontFamily: fonts.heavy, fontSize: 36, lineHeight: 44, letterSpacing: -1 },
+  catalogueForm: { gap: 10, paddingTop: 8, paddingBottom: 12 },
+  catalogueTitle: { fontFamily: fonts.heavy, fontSize: 30, lineHeight: 36, letterSpacing: -1 },
   banner: { backgroundColor: colors.ink, borderRadius: 16, padding: 20, gap: 6 },
   bannerTitle: { color: colors.canvas, fontFamily: fonts.heavy, fontSize: 26 },
   bannerDetail: { color: colors.primarySoft, fontFamily: fonts.medium, fontSize: 15 },

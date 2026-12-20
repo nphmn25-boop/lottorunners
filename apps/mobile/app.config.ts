@@ -58,7 +58,15 @@ const config: ExpoConfig = {
   scheme: "lottorunners",
   plugins: [
     "expo-router",
-    "expo-splash-screen",
+    [
+      "expo-splash-screen",
+      {
+        image: "./assets/splash-icon.png",
+        imageWidth: 200,
+        resizeMode: "contain",
+        backgroundColor: "#FFFFFF",
+      },
+    ],
     "expo-secure-store",
     "expo-font",
     [

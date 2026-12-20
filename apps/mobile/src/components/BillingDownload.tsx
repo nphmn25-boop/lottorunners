@@ -1,11 +1,12 @@
 import { File, Paths } from "expo-file-system";
-import { Modal, Share, View } from "react-native";
-import { WebView } from "react-native-webview";
+import { Modal, Platform, ScrollView, Share } from "react-native";
 import { ConfirmSheet } from "../ui/feedback/Sheets";
 import { useStore } from "../store";
-import { Body, Button } from "../ui";
+import { Body, Button, Card, Title } from "../ui";
 import { ErrorText, useAction } from "../ui/Forms";
-import { productApiOrigin } from "../supabase";
+import { db, productApiOrigin } from "../supabase";
+import { toPreview, toShareText } from "../billing-preview";
+import { formatLocalDate } from "../format-date";
 import { useState } from "react";
 
 export function BillingDownload({
@@ -17,7 +18,18 @@ export function BillingDownload({
 }) {
   const { account } = useStore();
   const [uri, setUri] = useState("");
+  const [preview, setPreview] = useState<ReturnType<typeof toPreview>>();
   const [sharing, setSharing] = useState(false);
+  const title = (kind === "receipt" ? "Receipt " : "Invoice ") + reference;
+  const share = () => {
+    if (!preview) return;
+    // Android ignores `url`, so it would open an empty share sheet without the text.
+    void Share.share(
+      Platform.OS === "ios"
+        ? { url: uri, title: "Lotto Runners " + kind }
+        : { message: toShareText(title, preview), title: "Lotto Runners " + kind },
+    );
+  };
   const download = useAction(async () => {
     setUri("");
     if (!productApiOrigin || !account.session)
@@ -35,6 +47,15 @@ export function BillingDownload({
     const file = new File(Paths.cache, kind + "-" + safe + "-" + Date.now() + ".pdf");
     file.create();
     file.write(new Uint8Array(await result.arrayBuffer()));
+    // Android's WebView cannot display PDFs, so the preview is drawn from the issued document.
+    const stored = await db!
+      .from("billing_documents")
+      .select("issuer,issued_at,lines")
+      .eq("kind", kind)
+      .eq("reference", reference)
+      .single();
+    if (stored.error) throw stored.error;
+    setPreview(toPreview(stored.data));
     setUri(file.uri);
   }, "Could not download the PDF.");
 
@@ -47,13 +68,28 @@ export function BillingDownload({
         onPress={() => download.run()}
       />
       <Modal visible={Boolean(uri)} onRequestClose={() => setUri("")}>
-        <View style={{ flex: 1, paddingTop: 40 }}>
-          <Body>{kind === "receipt" ? "Receipt" : "Invoice"}</Body>
-          <Button label="Close" variant="secondary" onPress={() => setUri("")} />
+        <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 48, gap: 12 }}>
+          <Title>{title}</Title>
+          {preview && (
+            <>
+              <Body>
+                {preview.issuer} · Issued {formatLocalDate(preview.issued)}
+              </Body>
+              {preview.lines.map((line, i) => (
+                <Card key={i}>
+                  <Body>{line.label}</Body>
+                  <Body>
+                    {formatLocalDate(line.date)} · {line.amount}
+                  </Body>
+                </Card>
+              ))}
+              <Title>Total {preview.total}</Title>
+            </>
+          )}
           <Button label="Share" onPress={() => setSharing(true)} />
-          {uri ? <WebView source={{ uri }} originWhitelist={["file://*"]} allowFileAccess /> : null}
-        </View>
-        <ConfirmSheet visible={sharing} title="Share PDF" body="Choose where to share this document." primary={{ label: "Continue", onPress: () => { setSharing(false); void Share.share({ url: uri, title: "Lotto Runners " + kind }); } }} secondary={{ label: "Cancel", onPress: () => setSharing(false) }} onClose={() => setSharing(false)} />
+          <Button label="Close" variant="secondary" onPress={() => setUri("")} />
+        </ScrollView>
+        <ConfirmSheet visible={sharing} title="Share PDF" body="Choose where to share this document." primary={{ label: "Continue", onPress: () => { setSharing(false); share(); } }} secondary={{ label: "Cancel", onPress: () => setSharing(false) }} onClose={() => setSharing(false)} />
       </Modal>
       <ErrorText message={download.error} />
     </>

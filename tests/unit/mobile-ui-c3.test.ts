@@ -6,13 +6,14 @@ describe("C3 permission and billing wiring", () => {
     const images = readFileSync("apps/mobile/src/private-images.ts", "utf8");
     const location = readFileSync("apps/mobile/src/location.ts", "utf8");
     expect(images).toContain('camera ? "camera" : "photos"');
-    expect(images).toContain('explainPermission(kind, true)');
+    expect(images).toContain("explainPermission(kind, true)");
     expect(location).toContain('explainPermission("location", true)');
     expect(location).toContain('explainPermission("location")');
   });
   it("opens a viewer without a folder picker", () => {
     const billing = readFileSync("apps/mobile/src/components/BillingDownload.tsx", "utf8");
-    expect(billing).toContain("<WebView");
+    // Android WebView cannot show PDFs, so the preview is drawn from the stored document.
+    expect(billing).toContain("toPreview(");
     expect(billing).toContain('label="Share"');
     expect(billing).not.toContain("StorageAccessFramework");
   });

@@ -11,6 +11,7 @@ import { useStore } from "../store";
 import { Body, Button, ListRow } from "../ui";
 import { colors, fonts } from "../ui/theme";
 import { localEndpoint } from "../supabase";
+import { reverseAddress } from "../reverse-address";
 
 const api = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
 type Prediction = { label: string; placeId: string };
@@ -24,7 +25,7 @@ function AddressMatches({
   choose: (stop: Stop) => void;
   onShown: () => void;
 }) {
-  const { account } = useStore();
+  const { account, home } = useStore();
   const session = account.session;
   const [matches, setMatches] = useState<Prediction[]>([]);
   const [message, setMessage] = useState("Searching…");
@@ -75,7 +76,10 @@ function AddressMatches({
   }, [matches]);
 
   useEffect(() => {
-    const timer = setTimeout(() => void request("autocomplete", { query }), 350);
+    const timer = setTimeout(
+      () => void request("autocomplete", { query, near: home.fix ?? home.city?.point }),
+      350,
+    );
     return () => {
       clearTimeout(timer);
       current.current?.abort();
@@ -115,7 +119,7 @@ export function RouteStops({
   pickupLabel?: string;
   destinationLabel?: string;
 }) {
-  const { saved, home, currentPickup, setStops } = useStore();
+  const { saved, home, currentPickup, setStops, account } = useStore();
   const [active, setActive] = useState<keyof Stops | null>(null);
   const [query, setQuery] = useState("");
   const [showMap, setShowMap] = useState(false);
@@ -124,7 +128,9 @@ export function RouteStops({
   const results = useRef<View>(null);
   const gps = useAction(
     async () => {
-      const pickup = await currentPickup();
+      const fix = await currentPickup();
+      const address = await reverseAddress(fix.point, account.session?.access_token);
+      const pickup = address ? { ...fix, label: address } : fix;
       setStops((previous) => ({ ...previous, pickup }));
       onFocusStop?.("destination");
       setActive(null);
@@ -272,7 +278,7 @@ export function RouteStops({
                   </Body>
                   <Map
                     height={208}
-                    center={stops[active]?.point ?? stops.pickup?.point ?? home.point}
+                    center={stops[active]?.point ?? stops.pickup?.point ?? home.fix ?? home.point}
                     runners={[]}
                     onPick={setMapPoint}
                   />

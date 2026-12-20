@@ -6,7 +6,7 @@ const point = z
   .strict();
 const query = z.string().trim().min(3).max(200);
 const input = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("autocomplete"), query }).strict(),
+  z.object({ op: z.literal("autocomplete"), query, near: point.optional() }).strict(),
   z
     .object({
       op: z.literal("place"),
@@ -106,7 +106,15 @@ async function lookup(args: z.infer<typeof input>, key: string) {
       const data = await google(
         "https://places.googleapis.com/v1/places:autocomplete",
         "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text",
-        { input: args.query, includedRegionCodes: ["na"], languageCode: "en" },
+        {
+          input: args.query,
+          includedRegionCodes: ["na"],
+          languageCode: "en",
+          // Bias (not restrict) results towards where the user is, so a search from Rundu lists Rundu first.
+          ...(args.near && {
+            locationBias: { circle: { center: location(args.near), radius: 50_000 } },
+          }),
+        },
       );
       return {
         suggestions: suggestions.parse(data).suggestions.map(({ placePrediction: p }) => ({

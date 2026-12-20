@@ -78,7 +78,7 @@ export default function RunnerDashboard() {
       </View>
       <LoadState state={s.locationState} />
       <Body muted>
-        Windhoek · {s.pendingJobs.length} open requests. {s.nearbyRunners.length} runner locations.
+        {s.home.city?.name ?? "Your area"} · {s.pendingJobs.length} open requests. {s.nearbyRunners.length} runner locations.
       </Body>
       <Title>Recent activity</Title>
       {s.runnerCompleted.slice(0, 3).map((j) => (

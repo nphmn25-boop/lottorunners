@@ -119,7 +119,7 @@ function Contracts() {
   return (
     <Page title="Recurring rides">
       {promptView}
-      <Body>Choose a prepaid term and travel days. Times are in Windhoek.</Body>
+      <Body>Choose a prepaid term and travel days. Times are in Namibian time.</Body>
       <ErrorText message={load.error || change.error} />
       <ProductCheckout kind="contract" onChange={load.retry}>
         {(start, busy) => (
