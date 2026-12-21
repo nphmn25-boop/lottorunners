@@ -61,7 +61,7 @@ const config: ExpoConfig = {
     [
       "expo-splash-screen",
       {
-        image: "./assets/splash-icon.png",
+        image: "./assets/splash-blank.png",
         imageWidth: 200,
         resizeMode: "contain",
         backgroundColor: "#FFFFFF",
@@ -95,7 +95,7 @@ const config: ExpoConfig = {
   orientation: "portrait",
   icon: "./assets/icon.png",
   splash: {
-    image: "./assets/splash-icon.png",
+    image: "./assets/splash-blank.png",
     resizeMode: "contain",
     backgroundColor: "#FFFFFF",
   },

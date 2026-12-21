@@ -1,10 +1,11 @@
 import { File, Paths } from "expo-file-system";
-import { Modal, Platform, ScrollView, Share } from "react-native";
+import { Modal, ScrollView, Share } from "react-native";
 import { ConfirmSheet } from "../ui/feedback/Sheets";
 import { useStore } from "../store";
 import { Body, Button, Card, Title } from "../ui";
 import { ErrorText, useAction } from "../ui/Forms";
 import { db, productApiOrigin } from "../supabase";
+import { shareDocument } from "../share-document";
 import { toPreview, toShareText } from "../billing-preview";
 import { formatLocalDate } from "../format-date";
 import { useState } from "react";
@@ -23,11 +24,10 @@ export function BillingDownload({
   const title = (kind === "receipt" ? "Receipt " : "Invoice ") + reference;
   const share = () => {
     if (!preview) return;
-    // Android ignores `url`, so it would open an empty share sheet without the text.
-    void Share.share(
-      Platform.OS === "ios"
-        ? { url: uri, title: "Lotto Runners " + kind }
-        : { message: toShareText(title, preview), title: "Lotto Runners " + kind },
+    void shareDocument(
+      { uri, title, text: toShareText(title, preview) },
+      () => import("expo-sharing"),
+      (message) => void Share.share({ message, title }),
     );
   };
   const download = useAction(async () => {
